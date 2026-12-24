@@ -56,6 +56,12 @@ export const dartHttp: Plugin = {
         return acc
       }, {}) || {}
 
+    // Dart sends a String body as text/plain and a byte body without a type, so the body type has to be set
+    const mimeType = normalizedRequest.postData?.mimeType
+    if (mimeType && !multipart && !Object.keys(headers).some((name) => name.toLowerCase() === 'content-type')) {
+      headers['Content-Type'] = mimeType
+    }
+
     const auth = getBasicAuth(request, configuration)
     if (auth) {
       const credentials = `${auth.username}:${auth.password}`

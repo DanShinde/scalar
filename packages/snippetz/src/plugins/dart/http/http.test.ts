@@ -320,9 +320,13 @@ void main() async {
     expect(result).toBe(`import 'package:http/http.dart' as http;
 
 void main() async {
+  final headers = <String,String>{
+    'Content-Type': 'application/x-www-form-urlencoded',
+  };
+
   final body = 'special%20chars!%40%23=value';
 
-  final response = await http.post(Uri.parse('https://example.com'), body: body);
+  final response = await http.post(Uri.parse('https://example.com'), headers: headers, body: body);
   print(response.body);
 }`)
   })
@@ -340,11 +344,40 @@ void main() async {
     expect(result).toBe(`import 'package:http/http.dart' as http;
 
 void main() async {
+  final headers = <String,String>{
+    'Content-Type': 'application/octet-stream',
+  };
+
   final body = 'binary content';
 
-  final response = await http.post(Uri.parse('https://example.com'), body: body);
+  final response = await http.post(Uri.parse('https://example.com'), headers: headers, body: body);
   print(response.body);
 }`)
+  })
+
+  it.each([
+    ['application/json', { mimeType: 'application/json', text: '{"name":"Ada"}' }],
+    [
+      'application/x-www-form-urlencoded',
+      { mimeType: 'application/x-www-form-urlencoded', params: [{ name: 'a', value: '1' }] },
+    ],
+  ])('sets Content-Type to %s from the body when no header gives one', (contentType, postData) => {
+    const result = dartHttp.generate({ url: 'https://example.com', method: 'POST', postData })
+
+    expect(result).toContain(`final headers = <String,String>{\n    'Content-Type': '${contentType}',\n  };`)
+    expect(result).toContain('headers: headers, body: body')
+  })
+
+  it('keeps an explicit Content-Type header over the body type', () => {
+    const result = dartHttp.generate({
+      url: 'https://example.com',
+      method: 'POST',
+      headers: [{ name: 'content-type', value: 'application/vnd.api+json' }],
+      postData: { mimeType: 'application/json', text: '{}' },
+    })
+
+    expect(result).toContain("'content-type': 'application/vnd.api+json'")
+    expect(result).not.toContain("'Content-Type'")
   })
 
   it('handles compressed response', () => {
@@ -632,9 +665,14 @@ void main() async {
     expect(result).toBe(`import 'package:http/http.dart' as http;
 
 void main() async {
+  final headers = <String,String>{
+    'Content-Type': 'text/plain',
+  };
+
   final body = 'hello';
 
   final request = http.Request('${method}', Uri.parse('https://example.com'));
+  request.headers.addAll(headers);
   request.body = body;
   final response = await http.Response.fromStream(await request.send());
   print(response.body);
